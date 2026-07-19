@@ -1,0 +1,20 @@
+export const CATEGORIES = ['ingles', 'aws', 'materias', 'general'] as const
+
+export type Category = (typeof CATEGORIES)[number]
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  ingles: 'Inglés',
+  aws: 'AWS',
+  materias: 'Materias',
+  general: 'General',
+}
+
+export interface Doc {
+  id: string
+  user_id: string
+  title: string
+  category: Category
+  storage_path: string
+  created_at: string
+  updated_at: string
+}
