@@ -6,9 +6,12 @@ Drive multiusuario para alojar, ver, copiar y descargar archivos HTML (material 
 
 ```bash
 npm install
-cp .env.example .env   # y llenar las 2 variables (ver abajo)
-npm run dev
+cp .env.example .env   # y llenar las variables (ver abajo)
+npm run dev            # app en :5173
+npm run dev:viewer     # shell del visor en :5174 (otro puerto = otro origen)
 ```
+
+Hacen falta los dos procesos corriendo en paralelo (dos terminales): el visor de documentos vive en un origen separado a propósito (ver [Visor en origen separado](#visor-en-origen-separado-viewer-shell) más abajo), y en local eso se logra con un puerto distinto.
 
 ## Configuración de Supabase (pasos manuales, una sola vez)
 
@@ -41,6 +44,14 @@ create policy "own_docs_update" on documents for update
 create policy "own_docs_delete" on documents for delete
   using (user_id = auth.uid());
 ```
+
+**Migración — posición de lectura** (agregada para recordar el scroll por documento):
+
+```sql
+alter table documents add column scroll_position float8;
+```
+
+Es un ratio 0-1, nullable, sin RLS extra (ya cubierta por `own_docs_update`). Hoy es una columna en `documents`, o sea la posición es por-archivo, no por-usuario — correcto mientras cada archivo solo lo ve su dueño. Si en el futuro se habilita compartir documentos entre usuarios, esto hay que moverlo a una tabla aparte (`reading_position(user_id, document_id, ratio)`), porque dos usuarios viendo el mismo archivo no deberían pisarse la posición de lectura.
 
 ### 3. Bucket de Storage + RLS de archivos
 
@@ -90,13 +101,34 @@ Los proyectos free de Supabase se pausan tras 7 días sin actividad. El workflow
 
 El ping devuelve `[]` (sin sesión el RLS no muestra filas), pero igual cuenta como actividad.
 
-## Deploy en Cloudflare Pages
+## Visor en origen separado (viewer-shell)
+
+Los documentos HTML no se renderizan en el mismo origen que la app: viven en un segundo proyecto de Cloudflare Pages (mismo repo, carpeta [viewer-shell/](viewer-shell/)), servido en su propio subdominio. Es la misma técnica que usan CodePen/JSFiddle para sus iframes de resultado, y por la misma razón: así un HTML con `allow-same-origin` no puede tocar el `localStorage` de la app (donde vive el token de sesión de Supabase).
+
+**Cómo funciona**: el iframe del visor apunta siempre a `viewer-shell/shell.html` (un archivo estático de ~25 líneas, sin build, sin dependencias). La app le manda el HTML del documento por `postMessage` una vez que el shell avisa que está listo; el shell valida el origen del mensaje contra una lista fija adentro del propio archivo antes de escribirlo con `document.write`. Todo el detalle de mensajes está comentado en `src/pages/Viewer.tsx` y `viewer-shell/shell.html`.
+
+**Deploy del segundo proyecto:**
+
+1. **Workers & Pages → Create → Pages → Connect to Git** → mismo repo.
+2. Build settings:
+   - Build command: (vacío / ninguno)
+   - Build output directory: `viewer-shell`
+3. Anotá la URL que le asigna Cloudflare (ej. `notebook-viewer.pages.dev`) — no hace falta dominio propio, un subdominio de `.pages.dev` ya es un origen distinto de verdad.
+4. Abrí `viewer-shell/shell.html` y actualizá `ALLOWED_APP_ORIGINS` con la URL real de la app (el otro proyecto de Cloudflare Pages).
+
+**Variable de entorno de la app:** `VITE_VIEWER_ORIGIN` con la URL del proyecto de arriba (ver `.env.example`).
+
+⚠️ **Si el día de mañana conectás un dominio propio**, cambiar de subdominios `.pages.dev` a `viewer.tudominio.com` es editar dos strings: `ALLOWED_APP_ORIGINS` en `shell.html` y `VITE_VIEWER_ORIGIN` en las env vars de Cloudflare Pages. Nada más depende de esto.
+
+⚠️ **Todos los documentos comparten el origen del visor entre sí.** El shell es un único origen para todos los HTMLs de todos los usuarios — eso significa que un documento puede leer el `localStorage` que haya dejado *otro* documento ahí, incluido uno de otro usuario si ambos lo abrieron en el mismo navegador/dispositivo. Es el mismo trade-off que tiene CodePen (todos los "pens" de todos los usuarios comparten el origen de resultado). Es aceptable para este Drive (nadie guarda ahí nada más sensible que progreso de estudio), pero quede escrito: no es aislamiento por-usuario, es aislamiento del-visor-contra-la-app.
+
+## Deploy en Cloudflare Pages (app)
 
 1. **Workers & Pages → Create → Pages → Connect to Git** y elige el repo.
 2. Build settings:
    - Build command: `npm run build`
    - Build output directory: `dist`
-3. En **Environment variables** agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
+3. En **Environment variables** agrega `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_VIEWER_ORIGIN` (la URL del proyecto del visor, ver arriba).
 
 El archivo [public/_redirects](public/_redirects) ya deja el routing de la SPA funcionando (todas las rutas sirven `index.html`).
 
@@ -104,6 +136,8 @@ El archivo [public/_redirects](public/_redirects) ya deja el routing de la SPA f
 
 - **Actualizar = sobrescribir**: re-subir escribe sobre el mismo `storage_path` con `upsert: true`. Sin versiones ni historial.
 - **Borrado**: primero la fila de `documents`, después el archivo. Si el segundo paso falla queda un huérfano invisible de unos KB, nunca una tarjeta rota.
-- **Renderizado vía Blob URL**: Supabase Storage sirve los `.html` como `text/plain` en su dominio (medida anti-phishing intencional, ver [supabase/storage#186](https://github.com/supabase/storage/issues/186)), así que la signed URL no se puede usar directo en el iframe. El visor baja el texto por la signed URL y lo renderiza con `URL.createObjectURL(new Blob([html], { type: 'text/html' }))`.
-- **Iframe sandbox**: usa `allow-scripts allow-same-origin`. Esa combinación suele disparar alertas de seguridad, y con el Blob URL el HTML corre en el origen de la app — pero aquí es aceptable: cada usuario solo ve HTMLs que él mismo subió, así que el peor caso es atacarse a sí mismo.
+- **Renderizado cross-origin**: Supabase Storage sirve los `.html` como `text/plain` en su dominio (medida anti-phishing intencional, ver [supabase/storage#186](https://github.com/supabase/storage/issues/186)), así que la signed URL no se puede usar directo en ningún iframe. El visor baja el texto y se lo manda por `postMessage` al shell (ver [Visor en origen separado](#visor-en-origen-separado-viewer-shell)), que lo escribe en su propio documento con `document.write`.
+- **Iframe sandbox**: `allow-scripts allow-same-origin allow-popups allow-forms`. Esta combinación suele disparar alertas de seguridad porque, si el iframe compartiera origen con la app, anularía el sandbox por completo. Acá no lo hace: el shell corre en su propio origen (`VITE_VIEWER_ORIGIN`), así que `allow-same-origin` le da al documento el origen *del visor* — inofensivo, no tiene nada sensible — y de paso permite que los notebooks usen su propio `localStorage` (necesario: algunas herramientas de estudio guardan progreso ahí) y hagan `fetch` a signed URLs de Storage sin restricciones de sandbox. Verificado en la práctica (con código real corriendo dentro del iframe, no por inspección): `location.origin` adentro del doc es el del visor, no el de la app, y no puede ver la key de sesión de Supabase.
+- **Sin sanitización (DOMPurify) del HTML subido**: se evaluó y se descartó a propósito. DOMPurify por defecto elimina `<script>` y atributos `onX`, lo que rompería cualquier notebook interactivo (el caso de uso principal de la app). El aislamiento real lo da el origen separado del visor, no la sanitización.
+- **Comunicación con el iframe**: todo pasa por `postMessage` con `targetOrigin` explícito en ambas direcciones (nunca `'*'`) — necesario de cualquier forma porque ahora es genuinamente cross-origin. El protocolo (`shell:ready` → `shell:load` → `viewer:contentReady` → scroll/progreso/índice) vive en `src/lib/bridgeScript.ts` (lado documento) y `src/pages/Viewer.tsx` (lado app).
 - **Signed URLs** (1 h de vigencia) para leer el contenido; el bucket es privado y nunca se usa `getPublicUrl`.

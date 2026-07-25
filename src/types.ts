@@ -17,4 +17,5 @@ export interface Doc {
   storage_path: string
   created_at: string
   updated_at: string
+  scroll_position: number | null
 }

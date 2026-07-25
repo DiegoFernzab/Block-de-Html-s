@@ -1,0 +1,14 @@
+{
+  "name": "Notebook HTML",
+  "short_name": "Notebook HTML",
+  "description": "Drive personal de archivos HTML",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#2563eb",
+  "icons": [
+    { "src": "/icon-small.png", "sizes": "235x235", "type": "image/png" },
+    { "src": "/icon-large.png", "sizes": "628x628", "type": "image/png" }
+  ]
+}

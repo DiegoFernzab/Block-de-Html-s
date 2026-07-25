@@ -109,7 +109,8 @@ label {
 input[type='text'],
 input[type='email'],
 input[type='password'],
-select {
+select,
+textarea {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
@@ -123,10 +124,19 @@ select {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: var(--accent);
+}
+
+.paste-textarea {
+  margin: 0 0 1rem;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+  min-height: 160px;
 }
 
 .form-error {
@@ -227,6 +237,27 @@ select:focus {
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
+}
+
+.home-search {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.home-search.open {
+  flex: 1;
+}
+
+.home-search input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.home-search .btn-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
 }
 
 .user-email {
@@ -377,68 +408,240 @@ select:focus {
 
 /* ---------- Visor ---------- */
 
-.viewer-page {
-  display: flex;
-  flex-direction: column;
+.viewer-shell {
+  position: relative;
   height: 100dvh;
-}
-
-.viewer-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0.6rem 1rem;
-}
-
-.viewer-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-  margin-bottom: 0.5rem;
-}
-
-.viewer-title-row h1 {
-  font-size: 1.05rem;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  min-width: 0;
-}
-
-.back-link {
-  color: var(--accent);
-  text-decoration: none;
-  font-size: 0.95rem;
-  flex-shrink: 0;
-}
-
-.badge {
-  flex-shrink: 0;
-  background: #eff6ff;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  padding: 0.1rem 0.6rem;
-}
-
-.viewer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.viewer-actions .btn {
-  font-size: 0.85rem;
-  padding: 0.4rem 0.7rem;
+  background: #fff;
 }
 
 .viewer-frame {
-  flex: 1;
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
   border: none;
   background: #fff;
+}
+
+/* Controles flotantes: z-index alto y propio, aislado del CSS que pueda
+   traer el HTML subido (que igual queda contenido dentro del iframe). */
+
+.viewer-fab {
+  position: fixed;
+  z-index: 9999;
+  border: none;
+  border-radius: 999px;
+  background: rgba(28, 36, 48, 0.72);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.viewer-fab.is-hidden {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+.viewer-fab-back {
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.3rem;
+}
+
+.viewer-fab-menu {
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.4rem;
+}
+
+.viewer-fab-index {
+  left: calc(1rem + env(safe-area-inset-left));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.2rem;
+}
+
+.viewer-chip {
+  position: fixed;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  left: calc(1rem + env(safe-area-inset-left));
+  z-index: 9999;
+  max-width: 55%;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(28, 36, 48, 0.6);
+  color: #fff;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.viewer-chip.is-hidden {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+.viewer-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+}
+
+.viewer-index-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+}
+
+.viewer-index-title {
+  position: sticky;
+  top: 0;
+  padding: 0.9rem 1rem 0.5rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  background: var(--surface);
+}
+
+.viewer-index-item {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 1rem 0.6rem 0.9rem;
+  border: none;
+  background: none;
+  text-align: left;
+  color: var(--text);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.viewer-index-item:hover {
+  background: var(--bg);
+}
+
+.viewer-index-item:active {
+  background: #eff6ff;
+  transform: scale(0.99);
+}
+
+.viewer-menu-panel {
+  position: fixed;
+  top: calc(3.75rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.viewer-menu-panel button {
+  padding: 0.7rem 1rem;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 0.95rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.viewer-menu-panel button:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+.viewer-menu-panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.viewer-menu-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.viewer-menu-danger {
+  color: var(--danger);
+}
+
+.viewer-error-banner {
+  position: fixed;
+  top: calc(3.5rem + env(safe-area-inset-top));
+  left: 1rem;
+  right: 1rem;
+  z-index: 9999;
+  background: var(--danger-bg);
+  color: var(--danger);
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+
+.viewer-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+  z-index: 10000;
+  transition: width 0.1s linear;
+}
+
+.viewer-restore-banner {
+  position: fixed;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(28, 36, 48, 0.85);
+  color: #fff;
+  padding: 0.45rem 0.6rem 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+.viewer-restore-banner button {
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  cursor: pointer;
 }
 
 /* ---------- Responsive ---------- */
@@ -450,16 +653,6 @@ select:focus {
 
   .user-email {
     display: none;
-  }
-
-  .viewer-actions {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    padding-bottom: 2px;
-  }
-
-  .viewer-actions .btn {
-    flex-shrink: 0;
   }
 }
 

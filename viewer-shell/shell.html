@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8" /><title>viewer</title></head>
+<body>
+<script>
+  // ---- Orígenes de la app permitidos para escribir contenido acá adentro ----
+  // Esta lista es la barrera de seguridad real (no el ?parent= de la URL,
+  // que solo se usa para el ping de "listo", ver abajo). Al conectar un
+  // dominio propio alcanza con cambiar estos dos strings.
+  var ALLOWED_APP_ORIGINS = [
+    'http://localhost:5173',
+    'https://notebook.pages.dev'
+  ];
+
+  // El "parent" de la URL es solo un hint de a quién avisarle "estoy listo".
+  // Si alguien lo falsea, el navegador igual rechaza la entrega del mensaje
+  // porque no coincide con el origen real del receptor — no se usa para
+  // decidir qué HTML aceptar, eso lo valida ALLOWED_APP_ORIGINS más abajo.
+  var parentHint = new URLSearchParams(location.search).get('parent');
+
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'shell:load') return;
+    if (ALLOWED_APP_ORIGINS.indexOf(e.origin) === -1) return;
+    document.open();
+    document.write(e.data.html);
+    document.close();
+  });
+
+  if (parentHint) {
+    window.parent.postMessage({ type: 'shell:ready' }, parentHint);
+  }
+</script>
+</body>
+</html>

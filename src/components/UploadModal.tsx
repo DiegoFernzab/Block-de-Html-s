@@ -3,6 +3,7 @@ import type { ChangeEvent, DragEvent, FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { CATEGORIES, CATEGORY_LABELS } from '../types'
 import type { Category } from '../types'
+import { validateHtmlContent, validateHtmlSize } from '../lib/validateHtml'
 
 interface Props {
   userId: string
@@ -23,9 +24,19 @@ export default function UploadModal({ userId, onClose, onUploaded }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  function acceptFile(f: File) {
+  async function acceptFile(f: File) {
     if (!isHtmlFile(f)) {
       setError('Solo se aceptan archivos .html')
+      return
+    }
+    const sizeErr = validateHtmlSize(f.size)
+    if (sizeErr) {
+      setError(sizeErr)
+      return
+    }
+    const contentErr = validateHtmlContent(await f.text())
+    if (contentErr) {
+      setError(contentErr)
       return
     }
     setError('')
