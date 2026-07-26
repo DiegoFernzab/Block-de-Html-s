@@ -1,4 +1,4 @@
-export const MAX_HTML_BYTES = 2 * 1024 * 1024
+export const MAX_HTML_BYTES = 25 * 1024 * 1024
 
 export function validateHtmlSize(bytes: number): string | null {
   if (bytes === 0) return 'El contenido está vacío.'
