@@ -274,11 +274,32 @@ textarea:focus {
   padding: 1rem;
 }
 
+.home-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
 .btn-upload {
-  width: 100%;
+  flex: 1;
   padding: 0.7rem;
   font-size: 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0;
+}
+
+.btn-paste {
+  flex-shrink: 0;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.btn-clipboard {
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 0.95rem;
+  margin-bottom: 0.75rem;
 }
 
 .category-group {
@@ -656,8 +677,3 @@ textarea:focus {
   }
 }
 
-@media (min-width: 768px) {
-  .btn-upload {
-    width: auto;
-  }
-}

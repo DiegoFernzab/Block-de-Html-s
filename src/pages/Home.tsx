@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import UploadModal from '../components/UploadModal'
+import PasteModal from '../components/PasteModal'
 import { CATEGORIES, CATEGORY_LABELS } from '../types'
 import type { Category, Doc } from '../types'
 
@@ -12,6 +13,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showUpload, setShowUpload] = useState(false)
+  const [showPaste, setShowPaste] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const searchRef = useRef<HTMLDivElement>(null)
@@ -100,9 +102,14 @@ export default function Home() {
       </header>
 
       <main className="home-main">
-        <button type="button" className="btn btn-primary btn-upload" onClick={() => setShowUpload(true)}>
-          + Subir HTML
-        </button>
+        <div className="home-actions">
+          <button type="button" className="btn btn-primary btn-upload" onClick={() => setShowUpload(true)}>
+            + Subir HTML
+          </button>
+          <button type="button" className="btn btn-paste" onClick={() => setShowPaste(true)}>
+            📋 Pegar código
+          </button>
+        </div>
 
         {loading && <p className="muted">Cargando documentos…</p>}
         {error && <p className="form-error">{error}</p>}
@@ -146,6 +153,7 @@ export default function Home() {
       {showUpload && (
         <UploadModal userId={userId} onClose={() => setShowUpload(false)} onUploaded={loadDocs} />
       )}
+      {showPaste && <PasteModal userId={userId} onClose={() => setShowPaste(false)} />}
     </div>
   )
 }
