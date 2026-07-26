@@ -396,6 +396,33 @@ textarea:focus {
   margin-top: 1rem;
 }
 
+.modal-paste {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2rem);
+}
+
+.modal-paste .modal-header {
+  flex-shrink: 0;
+}
+
+.modal-paste form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.modal-paste .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.modal-paste .modal-actions {
+  flex-shrink: 0;
+}
+
 .dropzone {
   display: flex;
   align-items: center;

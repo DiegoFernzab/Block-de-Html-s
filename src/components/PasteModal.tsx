@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, ClipboardEvent, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { CATEGORIES, CATEGORY_LABELS } from '../types'
 import type { Category } from '../types'
 import { validateHtmlContent, validateHtmlSize } from '../lib/validateHtml'
+import { extractHtmlTitle } from '../lib/extractHtmlTitle'
 
 interface Props {
   userId: string
@@ -14,11 +15,19 @@ interface Props {
 export default function PasteModal({ userId, onClose }: Props) {
   const navigate = useNavigate()
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<Category | ''>('')
+  const [category, setCategory] = useState<Category>('general')
   const [pasted, setPasted] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // El auto-relleno es una sugerencia: si el usuario ya escribió un título
+  // propio, no se lo pisamos al traer o pegar contenido nuevo.
+  function maybeFillTitle(html: string) {
+    if (title.trim()) return
+    const found = extractHtmlTitle(html)
+    if (found) setTitle(found)
+  }
 
   async function handleClipboard() {
     setNotice('')
@@ -34,9 +43,15 @@ export default function PasteModal({ userId, onClose }: Props) {
         return
       }
       setPasted(text)
+      maybeFillTitle(text)
     } catch {
       setNotice('No se pudo leer el portapapeles, pegá el código manualmente abajo.')
     }
+  }
+
+  function handlePaste(e: ClipboardEvent<HTMLTextAreaElement>) {
+    const text = e.clipboardData.getData('text')
+    if (text) maybeFillTitle(text)
   }
 
   function handleCategoryChange(e: ChangeEvent<HTMLSelectElement>) {
@@ -45,7 +60,7 @@ export default function PasteModal({ userId, onClose }: Props) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (busy || !category) return
+    if (busy) return
     const sizeErr = validateHtmlSize(new Blob([pasted]).size)
     const contentErr = sizeErr ?? validateHtmlContent(pasted)
     if (contentErr) {
@@ -84,7 +99,7 @@ export default function PasteModal({ userId, onClose }: Props) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal-paste" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Pegar código HTML</h2>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Cerrar">
@@ -93,46 +108,46 @@ export default function PasteModal({ userId, onClose }: Props) {
         </div>
 
         <form onSubmit={handleSubmit}>
-          <button type="button" className="btn btn-clipboard" onClick={handleClipboard}>
-            📋 Traer del portapapeles
-          </button>
+          <div className="modal-body">
+            <button type="button" className="btn btn-clipboard" onClick={handleClipboard}>
+              📋 Traer del portapapeles
+            </button>
 
-          {notice && <p className="form-notice">{notice}</p>}
+            {notice && <p className="form-notice">{notice}</p>}
 
-          <textarea
-            className="paste-textarea"
-            value={pasted}
-            onChange={(e) => setPasted(e.target.value)}
-            placeholder="Pega acá el código HTML completo"
-            rows={10}
-          />
-
-          <label>
-            Título
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="¿De qué es este documento?"
-              required
+            <textarea
+              className="paste-textarea"
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+              onPaste={handlePaste}
+              placeholder="Pega acá el código HTML completo"
+              rows={10}
             />
-          </label>
 
-          <label>
-            Categoría
-            <select value={category} onChange={handleCategoryChange} required>
-              <option value="" disabled>
-                Elegí una categoría
-              </option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </label>
+            <label>
+              Título
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="¿De qué es este documento?"
+                required
+              />
+            </label>
 
-          {error && <p className="form-error">{error}</p>}
+            <label>
+              Categoría
+              <select value={category} onChange={handleCategoryChange} required>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORY_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {error && <p className="form-error">{error}</p>}
+          </div>
 
           <div className="modal-actions">
             <button type="button" className="btn" onClick={onClose}>
@@ -141,7 +156,7 @@ export default function PasteModal({ userId, onClose }: Props) {
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={busy || !title.trim() || !category || !pasted.trim()}
+              disabled={busy || !title.trim() || !pasted.trim()}
             >
               {busy ? 'Creando…' : 'Crear'}
             </button>
